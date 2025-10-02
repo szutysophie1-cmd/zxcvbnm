@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Space Tech Merge</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Orbitron&display=swap');
+  body {
+    margin: 0;
+    background: radial-gradient(circle at center, #0b0c19, #070812);
+    color: #a0d8f7;
+    font-family: 'Orbitron', monospace, sans-serif;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  header {
+    padding: 15px;
+    font-size: 2rem;
+    letter-spacing: 0.1em;
+    color: #7fffd4;
+    text-shadow: 0 0 8px #2ee8d6;
+  }
+  #credits {
+    margin-top: 5px;
+    font-size: 1.2rem;
+    font-weight: bold;
+  }
+  #board {
+    margin-top: 20px;
+    display: grid;
+    grid-template-columns: repeat(5, 100px);
+    grid-template-rows: repeat(5, 100px);
+    gap: 12px;
+    background: #111422cc;
+    padding: 15px;
+    border-radius: 15px;
+    box-shadow: 0 0 15px #2ee8d6aa;
+  }
+  .cell {
+    background: #22283a;
+    border-radius: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.3s ease;
+    box-shadow: inset 0 0 8px #065e6c;
+  }
+  .cell.dragging {
+    opacity: 0.5;
+  }
+  .tech-item {
+    width: 80px;
+    height: 80px;
+    border-radius: 10px;
+    color: #0b0c19;
+    font-weight: 700;
+    font-size: 0.9rem;
+    text-align: center;
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-shadow: 0 0 10px #2ee8d6aa;
+    transition: transform 0.2s ease;
+  }
+  .tech-0 { background: #7fffd4; color: #0b0c19; } /* Basic Energy Cell */
+  .tech-1 { background: #4bd1c9; }
+  .tech-2 { background: #2e9eb8; }
+  .tech-3 { background: #1e8aa2; }
+  .tech-4 { background: #1a6d82; }
+  .tech-5 { background: #145c6e; }
+  .tech-6 { background: #0f4552; }
+  .tech-7 { background: #0b3040; }
+  .tech-8 { background: #071f2a; }
+  .tech-9 { background: #05161e; }
+  .tech-10 { background: #03fca0; }
+  .tech-11 { background: #04b386; }
+  .tech-12 { background: #038a69; }
+  .tech-13 { background: #026f56; }
+  .tech-14 { background: #014e3b; }
+  .tech-15 { background: #02362a; }
+  .tech-16 { background: #01221d; }
+  .tech-17 { background: #010f0f; }
+  .tech-18 { background: #005e4e; }
+  .tech-19 { background: #002a24; }
+  #info {
+    margin-top: 15px;
+    width: 520px;
+    color: #7fffd4;
+    text-align: center;
+  }
+  #message {
+    margin-top: 12px;
+    font-size: 1.1rem;
+    color: #7fffd4;
+    text-shadow: 0 0 6px #00ffddaa;
+    min-height: 24px;
+  }
+  button#resetBtn {
+    margin-top: 15px;
+    background: #0b4f4f;
+    color: #7fffd4;
+    border: none;
+    padding: 10px 18px;
+    font-weight: bold;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: 'Orbitron', monospace, sans-serif;
+    transition: background 0.3s ease;
+  }
+  button#resetBtn:hover {
+    background: #0de1cc;
+    color: #022;
+  }
+  footer {
+    margin-top: 30px;
+    color: #2ee8d6aa;
+    font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+<header>SPACE TECH MERGE</header>
+<div id="credits">Credits: 0</div>
+<div id="board"></div>
+<div id="info">
+  <div>Drag and drop matching tech components to merge and unlock new gadgets!</div>
+  <div id="message"></div>
+  <button id="resetBtn">Reset Game</button>
+</div>
+<footer>Created by ChatGPT - 2025</footer>
+
+<script>
+(() => {
+  const GRID_SIZE = 5;
+  const MAX_LEVEL = 19;
+
+  // Tech names by level
+  const TECH_NAMES = [
+    "Energy Cell",
+    "Circuit Board",
+    "Capacitor",
+    "Laser Emitter",
+    "Plasma Core",
+    "Quantum Chip",
+    "Nano Processor",
+    "Gravity Coil",
+    "Warp Drive",
+    "Photon Array",
+    "Antimatter Reactor",
+    "Cryo Module",
+    "Stealth Module",
+    "Force Field",
+    "AI Core",
+    "Neural Network",
+    "Terraform Module",
+    "Singularity Core",
+    "Hyperdrive",
+    "Galactic Engine"
+  ];
+
+  // Credits gained per merge (increase with level)
+  function creditsForMerge(level) {
+    return Math.floor(10 * Math.pow(1.8, level));
+  }
+
+  // Data structure for board: 2D array
+  let board = [];
+  // Track credits
+  let credits = 0;
+  // Currently dragged element info
+  let dragInfo = null;
+  // Message display timeout id
+  let messageTimeout = null;
+
+  // Elements
+  const boardEl = document.getElementById('board');
+  const creditsEl = document.getElementById('credits');
+  const messageEl = document.getElementById('message');
+  const resetBtn = document.getElementById('resetBtn');
+
+  // Initialize board with empty cells (null)
+  function initBoard() {
+    board = [];
+    for (let r=0; r<GRID_SIZE; r++) {
+      board[r] = [];
+      for (let c=0; c<GRID_SIZE; c++) {
+        board[r][c] = null;
+      }
+    }
+  }
+
+  // Render board UI
+  function renderBoard() {
+    boardEl.innerHTML = '';
+    for(let r=0; r<GRID_SIZE; r++) {
+      for(let c=0; c<GRID_SIZE; c++) {
+        const cell = document.createElement('div');
+        cell.classList.add('cell');
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        if(board[r][c] !== null) {
+          const item = createTechItem(board[r][c]);
+          cell.appendChild(item);
+        }
+        boardEl.appendChild(cell);
+      }
+    }
+    attachDragEvents();
+  }
+
+  // Create tech item element from level
+  function createTechItem(level) {
+    const div = document.createElement('div');
+    div.classList.add('tech-item', `tech-${level}`);
+    div.textContent = TECH_NAMES[level];
+    div.draggable = true;
+    div.dataset.level = level;
+    return div;
+  }
+
+  // Attach drag & drop listeners to tech items and cells
+  function attachDragEvents() {
+    const items = boardEl.querySelectorAll('.tech-item');
+    items.forEach(item => {
+      item.addEventListener('dragstart', onDragStart);
+      item.addEventListener('dragend', onDragEnd);
+    });
+    const cells = boardEl.querySelectorAll('.cell');
+    cells.forEach(cell => {
+      cell.addEventListener('dragover', onDragOver);
+      cell.addEventListener('drop', onDrop);
+    });
+  }
+
+  // Helpers to show messages
+  function showMessage(text, duration=2500) {
+    if(messageTimeout) clearTimeout(messageTimeout);
+    messageEl.textContent = text;
+    messageTimeout = setTimeout(() => {
+      messageEl.textContent = '';
+    }, duration);
+  }
+
+  // Drag & Drop event handlers
+  function onDragStart(e) {
+    const target = e.target;
+    dragInfo = {
+      fromRow: parseInt(target.parentElement.dataset.row),
+      fromCol: parseInt(target.parentElement.dataset.col),
+      level: parseInt(target.dataset.level),
+      element: target
+    };
+    // Add dragging class for style
+    target.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  }
+  function onDragEnd(e) {
+    if(dragInfo) {
+      dragInfo.element.classList.remove('dragging');
+      dragInfo = null;
+    }
+  }
+  function onDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+  }
+  function onDrop(e) {
+    e.preventDefault();
+    if(!dragInfo) return;
+    const toRow = parseInt(e.currentTarget.dataset.row);
+    const toCol = parseInt(e.currentTarget.dataset.col);
+
+    // Same cell, ignore
+    if(dragInfo.fromRow === toRow && dragInfo.fromCol === toCol) return;
+
+    // Check if merge possible
+    const fromLevel = dragInfo.level;
+    const toLevel = board[toRow][toCol];
+
+    if(toLevel === null) {
+      // Move item to empty cell
+      board[toRow][toCol] = fromLevel;
+      board[dragInfo.fromRow][dragInfo.fromCol] = null;
+      showMessage(`Moved ${TECH_NAMES[fromLevel]}!`);
+    } else if(toLevel === fromLevel && toLevel < MAX_LEVEL) {
+      // Merge items
+      const newLevel = toLevel + 1;
+      board[toRow][toCol] = newLevel;
+      board[dragInfo.fromRow][dragInfo.fromCol] = null;
+      const gained = creditsForMerge(newLevel);
+      credits += gained;
+      creditsEl.textContent = `Credits: ${credits}`;
+      showMessage(`Merged into ${TECH_NAMES[newLevel]}! +${gained} credits`);
+
+      // Bonus: If max level reached
+      if(newLevel === MAX_LEVEL) {
+        showMessage(`🎉 You unlocked the ultimate tech: ${TECH_NAMES[newLevel]}! 🎉`, 4000);
+      }
+    } else {
+      // Invalid merge
+      showMessage('Cannot merge different tech types or max level reached!');
+      return;
+    }
+    renderBoard();
+  }
+
+  // Randomly add a new basic tech to an empty cell
+  function addRandomTech() {
+    const empties = [];
+    for(let r=0; r<GRID_SIZE; r++) {
+      for(let c=0; c<GRID_SIZE; c++) {
+        if(board[r][c] === null) empties.push({r, c});
+      }
+    }
+    if(empties.length === 0) return false;
+    const idx = Math.floor(Math.random() * empties.length);
+    const cell = empties[idx];
+    board[cell.r][cell.c] = 0; // Basic energy cell
+    return true;
+  }
+
+  // Initialize game state
+  function initGame() {
+    initBoard();
+    credits = 0;
+    creditsEl.textContent = `Credits: ${credits}`;
+    messageEl.textContent = '';
+    for(let i=0; i<7; i++) addRandomTech();
+    renderBoard();
+  }
+
+  // Reset button handler
+  resetBtn.onclick = () => {
+    if(confirm('Reset game progress?')) {
+      initGame();
+    }
+  };
+
+  // Start the game
+  initGame();
+
+})();
+</script>
+
+</body>
+</html>
